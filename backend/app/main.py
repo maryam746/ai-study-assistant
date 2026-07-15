@@ -1,7 +1,7 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-import anthropic
+from groq import Groq
 import os
 from dotenv import load_dotenv
 
@@ -17,7 +17,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
+
+client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
 class AskRequest(BaseModel):
     topic: str
@@ -37,19 +38,15 @@ def root():
 @app.post("/ask")
 def ask_question(req: AskRequest):
     try:
-        message = client.messages.create(
-            model="claude-sonnet-4-6",
-            max_tokens=1024,
-            messages=[
-                {
-                    "role": "user",
-                    "content": f"Topic: {req.topic}\n\nQuestion: {req.question}\n\nPlease provide a clear, concise answer suitable for a student."
-                }
-            ]
-        )
-        return {"answer": message.content[0].text}
+        message = client.chat.completions.create(
+        model="llama3-8b-8192",
+        max_tokens=1024,
+        messages=[{"role": "user", "content": prompt}]
+    )
+        return {"answer": message.choices[0].message.content}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
 
 @app.post("/summarize")
 def summarize_notes(req: SummarizeRequest):
